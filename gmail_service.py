@@ -124,6 +124,49 @@ def get_latest_email():
         "body": email_body or ""
     }
 
+def get_recent_emails(max_results=10):
+
+    service = authenticate_gmail()
+
+    results = service.users().messages().list(
+        userId="me",
+        labelIds=["INBOX"],
+        maxResults=max_results
+    ).execute()
+
+    messages = results.get("messages", [])
+
+    emails = []
+
+    for message in messages:
+
+        email = service.users().messages().get(
+            userId="me",
+            id=message["id"],
+            format="metadata",
+            metadataHeaders=["From", "Subject"]
+        ).execute()
+
+        headers = email["payload"].get("headers", [])
+
+        email_data = {}
+
+        for header in headers:
+
+            name = header["name"].lower()
+
+            if name in ["from", "subject"]:
+                email_data[name] = header["value"]
+
+        emails.append({
+            "id": message["id"],
+            "sender": email_data.get("from", ""),
+            "subject": email_data.get("subject", "(No Subject)"),
+            "snippet": email.get("snippet", "")
+        })
+
+    return emails
+
 @observe(
     name="gmail-create-draft",
     as_type="span",
